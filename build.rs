@@ -1,42 +1,58 @@
 use std::env;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 
-fn get_silk_sdk_path() -> &'static str {
-    "silk/src/SILK_SDK_SRC_FIX_v1.0.9"
+const SILK_SDK_PATH: &str = "silk/src/SILK_SDK_SRC_FIX_v1.0.9";
+
+fn collect_sources(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir).expect("failed to read SILK SDK src directory") {
+        let path = entry.expect("failed to read directory entry").path();
+        let is_source = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| matches!(ext, "c" | "S"));
+        if is_source {
+            files.push(path);
+        }
+    }
+    files.sort();
+    files
 }
 
 fn main() {
-    if env::var_os("CARGO_FEATURE_FFMPEG_STATIC").is_some() {
-        println!("cargo:rustc-link-lib=c++");
+    let sdk_path = Path::new(SILK_SDK_PATH);
+    let interface_path = sdk_path.join("interface");
+    let src_path = sdk_path.join("src");
+    let header_path = interface_path.join("SKP_Silk_SDK_API.h");
+
+    println!("cargo:rerun-if-changed={}", src_path.display());
+    println!("cargo:rerun-if-changed={}", interface_path.display());
+
+    let files = collect_sources(&src_path);
+    for file in &files {
+        println!("cargo:rerun-if-changed={}", file.display());
     }
 
-    let silk_sdk_path = get_silk_sdk_path();
-    let interface_path = format!("{silk_sdk_path}/interface");
-    let src_path = format!("{silk_sdk_path}/src");
-    let mut files = Vec::new();
-    files.extend(
-        glob::glob(&format!("{src_path}/*.c"))
-            .unwrap()
-            .map(|path| path.unwrap().to_path_buf()),
-    );
-    files.extend(
-        glob::glob(&format!("{src_path}/*.S"))
-            .unwrap()
-            .map(|path| path.unwrap().to_path_buf()),
-    );
     cc::Build::new()
-        .includes([src_path.as_str(), interface_path.as_str()])
-        .files(files)
+        .warnings(false)
+        .includes([&src_path, &interface_path])
+        .files(&files)
         .compile("silk");
 
     let bindings = bindgen::Builder::default()
-        .header(format!("{interface_path}/SKP_Silk_SDK_API.h"))
+        .header(header_path.to_str().expect("non-UTF-8 header path"))
+        .allowlist_function("SKP_Silk_SDK_.*")
+        .allowlist_type("SKP_SILK_SDK_.*")
+        .allowlist_type("SKP_Silk_TOC_struct")
+        .allowlist_var("SILK_.*")
+        .layout_tests(false)
         .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))
         .generate()
-        .expect("Unable to generate bindings");
+        .expect("unable to generate SILK SDK bindings");
 
-    let out_path = PathBuf::from(env::var("OUT_DIR").unwrap());
+    let out_path = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR not set"));
     bindings
         .write_to_file(out_path.join("silk_bindings.rs"))
-        .expect("Couldn't write bindings!");
+        .expect("failed to write SILK SDK bindings");
 }
