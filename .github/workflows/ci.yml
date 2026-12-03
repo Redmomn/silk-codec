@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches:
+      - master
   pull_request:
 
 concurrency:
@@ -10,6 +12,7 @@ concurrency:
 
 jobs:
   check:
+    timeout-minutes: 15
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -23,9 +26,13 @@ jobs:
 
       - name: Install libclang (Linux)
         if: runner.os == 'Linux'
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang libclang-dev
+          if ! dpkg -s libclang-dev >/dev/null 2>&1; then
+            sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=30
+            sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 -o Acquire::http::Timeout=30 clang libclang-dev
+          fi
 
       - name: Configure LIBCLANG_PATH (Windows)
         if: runner.os == 'Windows'
