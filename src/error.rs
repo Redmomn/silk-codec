@@ -1,48 +1,49 @@
 use thiserror::Error;
 
+/// Errors returned by SILK encoding, decoding, and container inspection operations.
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
 pub enum SilkError {
-    #[error("invalid input or configuration")]
-    Invalid,
-    #[error("invalid configuration")]
+    #[error("invalid encoder or decoder configuration")]
     InvalidConfiguration,
     #[error("SDK state allocation failed")]
     AllocationFailed,
-    #[error("invalid PCM length")]
+    #[error("invalid PCM input length")]
     InvalidPcmLength,
-    #[error("invalid SILK header")]
+    #[error("invalid SILK stream header")]
     InvalidHeader,
-    #[error("invalid packet length")]
+    #[error("invalid SILK packet length")]
     InvalidPacketLength,
-    #[error("truncated packet payload")]
+    #[error("truncated SILK packet payload")]
     TruncatedPayload,
-    #[error("too many internal decoder frames")]
+    #[error("encoded packet payload exceeds maximum size")]
+    EncPayloadTooLarge,
+    #[error("too many internal decoder frames in packet")]
     TooManyInternalFrames,
-    #[error("EncInputInvalidNoOfSamples")]
+    #[error("SDK error: invalid number of input samples")]
     EncInputInvalidNoOfSamples,
-    #[error("EncFsNotSupported")]
+    #[error("SDK error: unsupported encoder sampling frequency")]
     EncFsNotSupported,
-    #[error("EncPacketSizeNotSupported")]
+    #[error("SDK error: unsupported encoder packet size")]
     EncPacketSizeNotSupported,
-    #[error("EncPayloadBufTooShort")]
+    #[error("SDK error: encoder payload buffer too short")]
     EncPayloadBufTooShort,
-    #[error("EncInvalidLossRate")]
+    #[error("SDK error: invalid packet loss rate")]
     EncInvalidLossRate,
-    #[error("EncInvalidComplexitySetting")]
+    #[error("SDK error: invalid complexity setting")]
     EncInvalidComplexitySetting,
-    #[error("EncInvalidInbandFecSetting")]
+    #[error("SDK error: invalid in-band FEC setting")]
     EncInvalidInbandFecSetting,
-    #[error("EncInvalidDtxSetting")]
+    #[error("SDK error: invalid DTX setting")]
     EncInvalidDtxSetting,
-    #[error("EncInternalError")]
+    #[error("SDK error: encoder internal error")]
     EncInternalError,
-    #[error("DecInvalidSamplingFrequency")]
+    #[error("SDK error: unsupported decoder sampling frequency")]
     DecInvalidSamplingFrequency,
-    #[error("DecPayloadTooLarge")]
+    #[error("SDK error: decoder payload too large")]
     DecPayloadTooLarge,
-    #[error("DecPayloadError")]
+    #[error("SDK error: corrupt decoder payload")]
     DecPayloadError,
-    #[error("OTHER {0}")]
+    #[error("SDK error: unknown code {0}")]
     Other(i32),
 }
 
